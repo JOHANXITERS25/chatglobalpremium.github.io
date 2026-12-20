@@ -1,0 +1,146 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chat Global</title><script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js"></script>
+<style>
+*{box-sizing:border-box;font-family:system-ui,Arial}body{margin:0;color:#fff;background:radial-gradient(900px 600px at 15% 0,#1d4ed8 0,transparent 55%),radial-gradient(800px 600px at 100% 100%,#7c3aed 0,transparent 50%),#0b1220;min-height:100dvh}
+:root{--acc:#2ea6ff}.glass{background:rgba(255,255,255,.10);backdrop-filter:blur(22px) saturate(160%);border:1px solid rgba(255,255,255,.22);border-radius:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 12px 40px rgba(0,0,0,.35)}
+#app{width:min(1180px,100%);margin:auto;height:100dvh;display:flex;flex-direction:column}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px;flex-wrap:wrap}h1{font-size:18px;margin:0}h3{font-size:14px;color:#a9bdd1}
+main{flex:1;display:grid;grid-template-columns:clamp(260px,32vw,360px) 1fr;min-height:0}
+@media(max-width:700px){main{grid-template-columns:1fr}#side{display:none}#side.open{display:block;position:absolute;inset:64px 8px 8px;z-index:5}}
+#side,#chat{padding:12px;overflow:auto}#chat{display:flex;flex-direction:column}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}input,select{flex:1;min-width:110px;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.12);color:#fff;outline:none}
+button{border:0;border-radius:12px;padding:11px 14px;background:var(--acc);color:#fff;font-weight:600;cursor:pointer}button.alt{background:rgba(255,255,255,.14)}
+.item{padding:11px;border-radius:12px;cursor:pointer}.item:hover{background:rgba(255,255,255,.10)}small{display:block;color:#a9bdd1}
+#msgs{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:8px}
+.msg{max-width:76%;align-self:flex-start;padding:10px 13px;border-radius:14px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.14);word-break:break-word}
+.me{align-self:flex-end;background:linear-gradient(135deg,rgba(46,166,255,.88),rgba(124,58,237,.88))}
+.hidden{display:none!important}dialog{background:#17212b;color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:16px;width:520px;max-width:92vw}
+.vbadge{width:18px;height:18px;vertical-align:-3px;filter:drop-shadow(0 0 5px rgba(29,155,240,.8))}
+.icon{width:20px;height:20px;vertical-align:-4px;fill:currentColor}
+#register{max-width:380px;margin:12vh auto;width:calc(100% - 32px);padding:28px;animation:pop .55s ease}@keyframes pop{from{opacity:0;transform:translateY(18px)}to{opacity:1}}
+.micbtn{width:46px;height:46px;border-radius:50%;background:#00a884;display:grid;place-items:center;padding:0;flex:none;box-shadow:0 4px 14px rgba(0,168,132,.45)}
+.recbar{display:flex;align-items:center;gap:10px;flex:1;background:rgba(255,255,255,.12);border-radius:24px;padding:6px 10px}
+.recdot{width:11px;height:11px;border-radius:50%;background:#ff3b30;animation:blink 1s infinite}@keyframes blink{50%{opacity:.2}}
+.wave{display:flex;gap:3px;align-items:center;flex:1}.wave i{width:3px;height:14px;background:#9fb3c8;border-radius:2px;animation:wv .7s ease-in-out infinite alternate}.wave i:nth-child(2n){height:22px;animation-delay:.15s}@keyframes wv{to{transform:scaleY(.4)}}
+.vn{display:flex;align-items:center;gap:10px;min-width:230px}.vnplay{width:42px;height:42px;border-radius:50%;background:#00a884;padding:0;flex:none}
+.vnwave{display:flex;gap:2px;align-items:center;flex:1}.vnwave i{width:3px;background:rgba(255,255,255,.8);border-radius:2px}
+@keyframes premFloat{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-6px) scale(1.07) rotate(2deg)}}
+@keyframes shine{0%{background-position:0 50%}50%{background-position:100% 50%}100%{background-position:0 50%}}
+.prem{display:inline-grid;place-items:center;width:76px;height:76px;border-radius:24px;position:relative;background:linear-gradient(135deg,rgba(255,215,0,.4),rgba(255,0,128,.28),rgba(0,200,255,.4));background-size:200% 200%;animation:premFloat 2.2s ease-in-out infinite,shine 3s ease infinite;border:1px solid rgba(255,255,255,.5);box-shadow:0 0 26px rgba(255,190,0,.5),inset 0 1px 0 #fff}
+.prem svg{width:52px;height:52px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.4))}
+.stk{width:60px;height:60px;border-radius:18px;background:linear-gradient(135deg,rgba(255,215,0,.28),rgba(0,200,255,.28));border:1px solid rgba(255,255,255,.4);padding:6px}
+.stk svg{width:100%;height:100%}
+.theme{width:52px;height:52px;border-radius:14px}
+</style></head><body><div id="app">
+<header class="glass"><div><h1>Chat Global <span id="myBadge"></span></h1><small id="meInfo"></small></div>
+<div class="row"><button class="alt" onclick="side.classList.toggle('open')">Menu</button><button onclick="openDlg('profileDlg')">Profil</button><button onclick="openDlg('themeDlg')">Tema</button><button id="devBtn" class="hidden" onclick="openDlg('devDlg');renderDev()">Developer</button><button class="alt" onclick="logout()">Ganti Akun</button></div></header>
+
+<section id="register" class="glass"><h2>Chat Global</h2><p><small>Masuk pakai nama, langsung gabung ke Global Chat.</small></p>
+<div class="row"><button id="btnUser" onclick="modeLogin('user')">User</button><button id="btnDev" class="alt" onclick="modeLogin('dev')">Developer</button></div><div style="height:10px"></div>
+<div class="row"><input id="regName" placeholder="Nama kamu" onkeydown="if(event.key=='Enter')register()"></div>
+<div class="row hidden" id="devPassRow" style="margin-top:8px"><input id="devPass" type="password" placeholder="Password developer" onkeydown="if(event.key=='Enter')register()"></div>
+<div class="row" style="margin-top:10px"><button style="flex:1" onclick="register()">Masuk</button></div></section>
+
+<main id="main" class="hidden">
+<aside id="side" class="glass">
+<div class="item" onclick="setRoom('global','Global Chat')"><b>Global Chat</b> <span id="globalBadge"></span><small>Semua user masuk otomatis</small></div>
+<h3>Status</h3><div class="row"><input id="statusTxt" placeholder="Caption status"><label style="padding:11px;border-radius:12px;background:rgba(255,255,255,.14);cursor:pointer">Foto/Video<input id="statusInput" type="file" accept="image/*,video/*" hidden onchange="statusFile(this)"></label><button onclick="addStatus()">Post</button></div>
+<div id="statusPrev"></div><div id="statusList"></div>
+<h3>Add Teman</h3><div class="row"><input id="addUser" placeholder="@username / nama"><button onclick="addFriend()">Add</button></div><div id="friends"></div>
+<h3>Member</h3><div id="members"></div>
+</aside>
+<section id="chat" class="glass">
+<div class="row" style="justify-content:space-between"><b id="roomTitle">Global Chat</b><span class="row"><button class="alt" onclick="callUI('Panggilan suara')">Telepon</button><button class="alt" onclick="callUI('Video call')">Video</button></span></div>
+<div id="msgs"></div><div id="stickers" class="hidden row"></div>
+<div class="row">
+<button class="alt" onclick="stickers.classList.toggle('hidden')">Sticker Premium</button>
+<label style="padding:11px;border-radius:12px;background:rgba(255,255,255,.14);cursor:pointer">Galeri<input type="file" accept="image/*,video/*" hidden onchange="sendFile(this)"></label>
+<button id="micBtn" class="micbtn" onclick="sendAudio()" title="Pesan suara"></button>
+<div id="recBar" class="hidden recbar"><span class="recdot"></span><b id="recTime">0:00</b><span class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><button class="alt" onclick="cancelAudio()">Batal</button><button class="micbtn" onclick="stopAudio()">Kirim</button></div>
+<input id="txt" placeholder="Ketik pesan" onkeydown="if(event.key=='Enter')send()"><button onclick="send()">Kirim</button>
+</div></section></main></div>
+
+<dialog id="profileDlg"><h3>Profil</h3><p>Foto profil dari galeri</p><input type="file" accept="image/*" onchange="setPhoto(this)"><br><img id="photoPrev" style="width:90px;height:90px;object-fit:cover;border-radius:50%">
+<div class="row"><input id="pName" placeholder="Nama"><input id="pBio" placeholder="Bio"><input id="pBirth" type="date"></div>
+<p>Logo premium</p><select id="pBadge"><option value="check">Centang Biru</option><option value="star">Bintang</option><option value="crown">Mahkota</option><option value="bolt">Petir</option><option value="diamond">Berlian</option><option value="flame">Api</option><option value="heart">Hati</option></select>
+<input type="color" id="pBadgeColor" value="#1d9bf0">
+<div class="row"><button onclick="saveProfile()">Simpan</button><button class="alt" onclick="profileDlg.close()">Tutup</button></div></dialog>
+
+<dialog id="themeDlg"><h3>Tema</h3><div class="row" id="themes"></div><p>Warna aksen <input type="color" onchange="document.documentElement.style.setProperty('--acc',this.value)"></p><button onclick="themeDlg.close()">Tutup</button></dialog>
+<dialog id="devDlg"><h3>Panel Developer</h3><div id="devList"></div><button onclick="devDlg.close()">Tutup</button></dialog>
+<dialog id="callDlg"><h3 id="callTitle"></h3><video id="cam" autoplay muted playsinline style="width:100%;border-radius:14px;background:#111"></video><div class="row"><button class="alt">Mute</button><button style="background:#d33" onclick="endCall()">Tutup</button></div></dialog>
+
+<script>
+let db;try{db=JSON.parse(localStorage.getItem('chatglobal')||'{"users":[],"msgs":[],"status":[]}')}catch(e){db={users:[],msgs:[],status:[]}}
+let me=null;try{me=JSON.parse(localStorage.getItem('chatglobalme')||'null')}catch(e){}
+let room='global',stream=null,loginMode='user',isDev=localStorage.getItem('chatglobaldev')=='1';
+const PATHS={check:'M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z',star:'M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.3 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z',crown:'M3 18h18l-1.5-9L14 13l-2-7-2 7-5.5-4z',bolt:'M13 2 4 14h6l-1 8 9-12h-6z',diamond:'M12 2 3 9l9 13 9-13z',flame:'M12 2c1 4-4 6-4 10a4 4 0 0 0 8 0c0-2-1-3-1-3s3 1 3 5a6 6 0 0 1-12 0C6 8 11 6 12 2z',heart:'M12 21C7 16.5 3 13 3 8.8A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 9 2.8C21 13 17 16.5 12 21z',
+smile:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-3.5 6A1.8 1.8 0 1 1 8.5 11 1.8 1.8 0 0 1 8.5 8zm7 0A1.8 1.8 0 1 1 15.5 11 1.8 1.8 0 0 1 15.5 8zM12 18a5 5 0 0 1-4-2h8a5 5 0 0 1-4 2z',
+laugh:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM7 9l3 2-3 2zM17 9l-3 2 3 2zM6 14h12a6 6 0 0 1-12 0z',
+love:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM8.5 13C6 11 6.5 7.5 8.5 8c1 .3 1.5 1.2 1.5 1.2S10.5 8.3 11.5 8c2-.5 2.5 3 0 5l-1.5 1.2zm7 0C13 11 13.5 7.5 15.5 8c1 .3 1.5 1.2 1.5 1.2s.5-.9 1.5-1.2c2-.5 2.5 3 0 5L17 14.2zM12 18a5 5 0 0 1-4-2h8a5 5 0 0 1-4 2z',
+cool:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM4 9h16l-1.5 4a3 3 0 0 1-5.5 0h-2a3 3 0 0 1-5.5 0zM12 18a5 5 0 0 1-4-2h8a5 5 0 0 1-4 2z',
+thumb:'M2 21h4V9H2zM22 10a2 2 0 0 0-2-2h-6l1-4a2.5 2.5 0 0 0-4.6-1L8 9v12h9a2 2 0 0 0 2-1.6l2.5-7A2 2 0 0 0 22 10z',
+party:'M12 2l2 5 5-2-3 5 5 1-5 3 3 5-5-2-2 5-2-5-5 2 3-5-5-3 5-1-3-5 5 2z',
+cat:'M5 3l3 3h8l3-3v7a7 7 0 1 1-14 0zM9 13h.01M15 13h.01M10 17h4',
+ball:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 5l3 2.2-1.1 3.6h-3.8L9 9.2z'};
+const GRAD={star:['#ffd700','#ff8a00'],heart:['#ff5f8f','#c2185b'],flame:['#ffb300','#e65100'],crown:['#ffe082','#f9a825'],diamond:['#81d4fa','#1565c0'],bolt:['#fff176','#f57f17'],smile:['#ffe082','#fb8c00'],laugh:['#ffe082','#fb8c00'],love:['#f8bbd0','#ad1457'],cool:['#ffe082','#6a1b9a'],thumb:['#ffcc80','#ef6c00'],party:['#ce93d8','#4527a0'],cat:['#bcaaa4','#4e342e'],ball:['#ffffff','#37474f'],check:['#4fc3f7','#1565c0']};
+let gid=0;
+function premSVG(k){let g=GRAD[k]||GRAD.star,id='g'+(++gid);return `<svg viewBox="0 0 24 24"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${g[0]}"/><stop offset="1" stop-color="${g[1]}"/></linearGradient></defs><path fill="url(#${id})" stroke="rgba(255,255,255,.7)" stroke-width=".6" d="${PATHS[k]||PATHS.star}"/></svg>`}
+function badgeSVG(v,c){return `<svg class="vbadge" viewBox="0 0 24 24"><path fill="${c||'#1d9bf0'}" d="M12 1.7l2.5 2 3.2-.3 1 3 3 1.2-1.2 3 1.2 3-3 1.2-1 3-3.2-.3-2.5 2-2.5-2-3.2.3-1-3-3-1.2L3.5 10.6l-1.2-3 3-1.2 1-3 3.2.3z"/><path fill="#fff" transform="translate(4.5 4.5) scale(.63)" d="${PATHS[v]||PATHS.check}"/></svg>`}
+const badge=u=>badgeSVG(u.badge,u.color);
+const save=()=>{try{localStorage.setItem('chatglobal',JSON.stringify(db))}catch(e){db.msgs=db.msgs.slice(-80).map(m=>({...m,html:m.html&&m.html.length>20000?'[media]':m.html}));try{localStorage.setItem('chatglobal',JSON.stringify(db))}catch(e2){}}try{localStorage.setItem('chatglobalme',JSON.stringify(me))}catch(e){}};
+micBtn.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="#fff"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2z"/></svg>';
+globalBadge.innerHTML=badgeSVG('check');
+function modeLogin(m){loginMode=m;devPassRow.classList.toggle('hidden',m!='dev');btnUser.className=m=='user'?'':'alt';btnDev.className=m=='dev'?'':'alt'}
+function register(){let n=regName.value.trim();if(!n)return alert('Isi nama dulu');if(loginMode=='dev'){if(devPass.value!='hanzmeta')return alert('Password developer salah');isDev=true;localStorage.setItem('chatglobaldev','1')}else{isDev=false;localStorage.removeItem('chatglobaldev')}
+let un=n.toLowerCase().replace(/[^a-z0-9]+/g,'');me=db.users.find(u=>u.username==un)||{id:un,name:n,username:un,friends:[],bio:'',birth:'',badge:'check',color:'#1d9bf0',premium:true,banned:false,photo:''};
+let baru=!db.users.find(u=>u.id==me.id);if(baru)db.users.push(me);save();show()}
+function logout(){me=null;localStorage.removeItem('chatglobalme');localStorage.removeItem('chatglobaldev');location.reload()}
+let mqttC=null;const TOPIC='chatglobal/hanzmeta/v1';
+function netConnect(){if(mqttC||typeof mqtt=='undefined')return;mqttC=mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{clientId:'hanz_'+me.id+'_'+Math.random().toString(16).slice(2,8)});
+mqttC.on('connect',()=>{mqttC.subscribe(TOPIC+'/#');netPub('user/'+me.id,{t:'user',u:me},true);netPub('event',{t:'join',id:'j'+Date.now()+me.id,name:me.name,text:me.name+' bergabung ke Chat Global'})});
+mqttC.on('message',(t,p)=>{try{let d=JSON.parse(p.toString());
+if(d.t=='msg'&&!db.msgs.find(m=>m.id==d.m.id)){db.msgs.push(d.m);render();save()}
+if(d.t=='join'&&d.name!=me.name&&!db.msgs.find(m=>m.id==d.id)){db.msgs.push({id:d.id,room:'global',name:'Sistem',badge:'check',text:d.text});render();save()}
+if(d.t=='user'&&d.u.id!=me.id){let i=db.users.findIndex(u=>u.id==d.u.id);i<0?db.users.push(d.u):db.users[i]={...db.users[i],...d.u};render();save()}
+if(d.t=='status'&&!db.status.find(x=>x.id==d.s.id)){db.status.unshift(d.s);render();save()}}catch(e){}})}
+function netPub(sub,obj,retain){try{if(mqttC&&mqttC.connected)mqttC.publish(TOPIC+'/'+sub,JSON.stringify(obj),{retain:!!retain,qos:1})}catch(e){}}
+function show(){if(!me)return;document.getElementById('register').classList.add('hidden');main.classList.remove('hidden');devBtn.classList.toggle('hidden',!isDev);meInfo.textContent='@'+me.username;myBadge.innerHTML=badgeSVG(me.badge,me.color);netConnect();render()}
+function dmRoom(a,b){return 'dm_'+[a,b].sort().join('_')}
+function openDM(id,name){if(id==me.id)return;room=dmRoom(me.id,id);roomTitle.textContent=name;side.classList.remove('open');render()}
+function setRoom(r,t){room=r;roomTitle.textContent=t;side.classList.remove('open');render()}
+function render(){msgs.innerHTML=db.msgs.filter(m=>m.room==room).map(m=>`<div class="msg ${m.uid==me.id?'me':''}"><small>${m.name} ${badgeSVG(m.badge,m.color)}</small>${m.html||m.text||''}</div>`).join('');
+members.innerHTML=db.users.filter(u=>u.id!=me.id).map(u=>`<div class="item" onclick="openDM('${u.id}','${u.name}')">${u.name} ${badge(u)}${u.banned?' <b style="color:#f66">BANNED</b>':''}<small>@${u.username} ${u.bio||''}</small></div>`).join('')||'<small>Belum ada member lain online</small>';
+friends.innerHTML=(me.friends||[]).map(f=>{let u=db.users.find(x=>x.username==f);return u?`<div class="item" onclick="openDM('${u.id}','${u.name}')">${u.name} ${badge(u)}<small>@${f}</small></div>`:''}).join('');
+statusList.innerHTML=db.status.map(s=>`<div class="item">${s.name} ${badgeSVG(s.badge,s.color)}<small>${s.text||''}</small>${s.media?(s.media.startsWith('data:video')?`<video src="${s.media}" controls playsinline style="width:100%;border-radius:12px"></video>`:`<img src="${s.media}" style="width:100%;border-radius:12px">`):''}</div>`).join('');
+msgs.scrollTop=1e9}
+function push(text,html){if(me.banned)return alert('Dibanned');let m={id:'m'+Date.now()+me.id,room,uid:me.id,name:me.name,badge:me.badge,color:me.color,text,html};db.msgs.push(m);render();save();if(!html||html.length<120000)netPub('msg',{t:'msg',m})}
+function send(){if(txt.value.trim())push(txt.value);txt.value=''}
+function addFriend(){let q=addUser.value.replace('@','').trim().toLowerCase().replace(/[^a-z0-9]+/g,'');if(!q||q==me.id)return;let u=db.users.find(x=>x.username==q);if(!u){u={id:q,name:addUser.value.replace('@','').trim(),username:q,friends:[],bio:'',badge:'check',color:'#1d9bf0',banned:false,photo:''};db.users.push(u)}me.friends=me.friends||[];if(!me.friends.includes(u.username))me.friends.push(u.username);addUser.value='';save();openDM(u.id,u.name)}
+let statusMedia='';function statusFile(i){let f=i.files[0];i.value='';if(!f)return;if(f.size>3*1024*1024)return alert('Max 3MB');let r=new FileReader();r.onload=()=>{statusMedia=r.result;statusPrev.innerHTML=f.type.startsWith('video')?`<video src="${r.result}" controls style="width:100%;border-radius:12px"></video>`:`<img src="${r.result}" style="width:100%;border-radius:12px">`};r.readAsDataURL(f)}
+function addStatus(){if(me.banned)return alert('Dibanned');if(!statusTxt.value.trim()&&!statusMedia)return alert('Isi caption atau pilih foto/video');let st={id:'s'+Date.now()+me.id,name:me.name,badge:me.badge,color:me.color,text:statusTxt.value,media:statusMedia};db.status.unshift(st);if(!statusMedia||statusMedia.length<60000)netPub('status',{t:'status',s:st});statusMedia='';statusTxt.value='';statusPrev.innerHTML='';render();save()}
+function sendFile(i){let f=i.files[0];i.value='';if(!f)return;if(f.type.startsWith('video')){if(f.size>3*1024*1024)return alert('Video max 3MB');let r=new FileReader();r.onload=()=>push('','<video src="'+r.result+'" controls playsinline style="max-width:260px;border-radius:14px"></video>');r.readAsDataURL(f);return}
+let img=new Image(),url=URL.createObjectURL(f);img.onload=()=>{let c=document.createElement('canvas'),sc=Math.min(1,900/img.width);c.width=img.width*sc;c.height=img.height*sc;c.getContext('2d').drawImage(img,0,0,c.width,c.height);push('','<img src="'+c.toDataURL('image/jpeg',.72)+'" style="max-width:260px;border-radius:14px">')};img.src=url}
+let rec=null,recChunks=[],recStream=null,recTimer=null,recSec=0,recCancel=false;
+async function sendAudio(){if(rec)return;try{recStream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){return alert('Izin mikrofon ditolak')}
+recChunks=[];recCancel=false;recSec=0;recTime.textContent='0:00';recBar.classList.remove('hidden');micBtn.classList.add('hidden');
+rec=new MediaRecorder(recStream);rec.ondataavailable=e=>recChunks.push(e.data);
+rec.onstop=()=>{clearInterval(recTimer);recStream.getTracks().forEach(t=>t.stop());recBar.classList.add('hidden');micBtn.classList.remove('hidden');let dur=recSec,mime=rec.mimeType;rec=null;if(recCancel)return;
+let r=new FileReader();r.onload=()=>{let bars='';for(let i=0;i<28;i++)bars+='<i style="height:'+(6+Math.random()*20)+'px"></i>';
+push('','<span class="vn"><button class="vnplay" onclick="playVN(this)">Play</button><span class="vnwave">'+bars+'</span><small>0:'+String(dur).padStart(2,'0')+'</small><audio src="'+r.result+'"></audio></span>')};
+r.readAsDataURL(new Blob(recChunks,{type:mime||'audio/webm'}))};
+rec.start();recTimer=setInterval(()=>{recSec++;recTime.textContent=Math.floor(recSec/60)+':'+String(recSec%60).padStart(2,'0');if(recSec>=60)stopAudio()},1000)}
+function stopAudio(){if(rec&&rec.state=='recording')rec.stop()}
+function cancelAudio(){recCancel=true;stopAudio()}
+function playVN(b){let a=b.parentElement.querySelector('audio');if(a.paused){a.play();b.textContent='Pause';a.onended=()=>b.textContent='Play'}else{a.pause();b.textContent='Play'}}
+function setPhoto(i){let r=new FileReader();r.onload=()=>{me.photo=r.result;photoPrev.src=r.result};r.readAsDataURL(i.files[0])}
+function saveProfile(){Object.assign(me,{name:pName.value||me.name,bio:pBio.value,birth:pBirth.value,badge:pBadge.value,color:pBadgeColor.value});let u=db.users.find(x=>x.id==me.id);if(u)Object.assign(u,me);save();show();netPub('user/'+me.id,{t:'user',u:me},true);profileDlg.close()}
+function openDlg(id){let d=document.getElementById(id);if(id=='profileDlg'&&me){pName.value=me.name;pBio.value=me.bio||'';pBirth.value=me.birth||'';pBadge.value=me.badge||'check'}d.showModal()}
+async function callUI(t){callTitle.textContent=t;callDlg.showModal();try{stream=await navigator.mediaDevices.getUserMedia({video:true,audio:true});cam.srcObject=stream}catch(e){}}
+function endCall(){if(stream)stream.getTracks().forEach(t=>t.stop());callDlg.close()}
+function renderDev(){devList.innerHTML=db.users.map((u,i)=>`<div class="item">${u.name} ${badge(u)}<small>@${u.username}</small><button onclick="db.users[${i}].banned=!db.users[${i}].banned;save();renderDev();render()">${u.banned?'Unbanned':'Banned'}</button> <button style="background:#d33" onclick="db.users.splice(${i},1);save();renderDev();render()">Hapus</button></div>`).join('')}
+const TH=[['#0b3d91','#00c6ff'],['#064e3b','#10b981'],['#2e1065','#9333ea'],['#831843','#f9a8d4'],['#451a03','#f59e0b'],['#000','#333'],['#7c2d12','#f97316'],['#450a0a','#dc2626']];
+themes.innerHTML=TH.map(t=>`<button class="theme" style="background:linear-gradient(135deg,${t[0]},${t[1]})" onclick="document.body.style.background='linear-gradient(135deg,${t[0]},${t[1]})'"></button>`).join('');
+stickers.innerHTML=['smile','laugh','love','cool','heart','flame','star','crown','diamond','bolt','thumb','party','cat','ball'].map(k=>`<button class="stk" title="${k}" onclick="push('','<span class=prem>'+premSVG('${k}')+'</span>')">${premSVG(k)}</button>`).join('');
+if(me)show();
+</script></body></html>
